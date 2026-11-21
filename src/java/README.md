@@ -57,8 +57,8 @@ java -cp 'src/java/out:src/java/lib/gson-2.11.0.jar' retailar.Main --catalog src
 ```
 
 Вход — JSON с пятью коллекциями: `products`, `variants`, `shades`, `materials`,
-`variant_materials`. Используется один [учебный каталог](../data/catalog.json),
-общий с Python-версией. Проверяются поля, значения, PK/FK, уникальность SKU,
+`variant_materials`. Общий с Python каталог находится в `src/data/catalog.json`
+в репозитории и в `src/java/data/catalog.json` в архиве. Проверяются поля, значения, PK/FK, уникальность SKU,
 составного ключа связи и порядка материалов. Повторные ключи JSON,
 NaN/Infinity, дробные RGB и логические значения вместо чисел отклоняются.
 Материалы варианта необязательны; пустой каталог допустим.
@@ -153,7 +153,8 @@ var builder = new LipMaskBuilder(3, 3,
 boolean[][] mask = builder.build();
 ```
 
-Это контур из общего [mask_example.json](../data/mask_example.json). Результат
+Контур взят из `src/data/mask_example.json` в репозитории
+(`src/java/data/mask_example.json` в архиве). Результат
 (`1` — `true`, `0` — `false`):
 
 ```text
