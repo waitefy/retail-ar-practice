@@ -8,7 +8,8 @@
 Пять сущностей представлены неизменяемыми классами `record`: их поля закрыты,
 доступны методы чтения. `Catalog` хранит коллекции и выполняет операцию,
 `CatalogLoader` читает JSON и проверяет ограничения. Список материалов в
-результате также неизменяем. Сетевых запросов при запуске программы нет.
+результате также неизменяем. В режиме `--db` сведения поступают из PostgreSQL,
+а подтверждённый выбор сохраняется в истории.
 
 `Main` запускает `VariantLookup` или `ShadePreview` через интерфейс
 `VariantOperation`. Общий класс `CatalogOperation` получает сведения о варианте.
@@ -22,8 +23,9 @@
 ## Среда и сборка
 
 Проверено с **OpenJDK 27.0.1.0.3**, `javac 27.0.1.0.3`, на Linux.
-Инструмент сборки — `javac`. Единственная зависимость — **Gson 2.11.0**
-([проект библиотеки](https://github.com/google/gson)).
+Инструмент сборки — `javac`. Для чтения JSON используется **Gson 2.11.0**
+([проект библиотеки](https://github.com/google/gson)). Для режима `--db`
+дополнительно нужен **pgJDBC 42.7.15**.
 
 Команды сборки выполняются **из корня репозитория или распакованного архива**.
 При первой сборке скачать JAR из Maven Central. Он хранится локально и не
@@ -39,7 +41,7 @@ javac -encoding UTF-8 -Xlint:all -cp src/java/lib/gson-2.11.0.jar -d src/java/ou
 ```
 
 Для сборки нужен доступ к Maven Central либо локальный JAR указанной версии
-с тем же SHA-256. После получения зависимости сборка и запуск работают без сети.
+с тем же SHA-256. После получения Gson режим с каталогом из JSON работает без сети.
 В Windows разделитель элементов classpath — `;` вместо `:`.
 
 ## Запуск и результат
@@ -141,6 +143,41 @@ java -cp 'src/java/out:src/java/lib/gson-2.11.0.jar' retailar.Main --catalog src
 памяти для результата. Ошибки входного файла, изображения и интенсивности
 возвращают код завершения `1` и диагностику `invalid_input`, `invalid_image`
 или `invalid_intensity` соответственно. Ошибки контура и маски описаны ниже.
+
+## Запуск с PostgreSQL
+
+Проверено с PostgreSQL 18.6. Подготовьте пустую базу `retail_ar_demo` на
+запущенном сервере PostgreSQL. В примере база доступна на порту 5432, а
+пользователь `retail_ar` является её владельцем. Команды выполняются из
+корня репозитория или распакованного архива после сборки Java.
+
+```bash
+curl --fail --location https://repo.maven.apache.org/maven2/org/postgresql/postgresql/42.7.15/postgresql-42.7.15.jar -o src/java/lib/postgresql-42.7.15.jar
+echo '9776fca62dfc84f312d5c1aff9791f6f3cf56d518a8eca4a3a8dca7a95ef8881  src/java/lib/postgresql-42.7.15.jar' | sha256sum -c -
+export RETAIL_AR_DB_URL='jdbc:postgresql://127.0.0.1:5432/retail_ar_demo'
+export RETAIL_AR_DB_USER='retail_ar'
+psql -X -h 127.0.0.1 -U "$RETAIL_AR_DB_USER" -d retail_ar_demo -v ON_ERROR_STOP=1 -f db/schema.sql -f db/seed.sql
+```
+
+Если PostgreSQL требует пароль, передайте его Java-программе через
+`RETAIL_AR_DB_PASSWORD`. В Bash пароль можно ввести без отображения
+командой `read -rsp 'Пароль PostgreSQL: ' RETAIL_AR_DB_PASSWORD; echo`
+и затем выполнить `export RETAIL_AR_DB_PASSWORD`.
+
+```bash
+classpath='src/java/out:src/java/lib/gson-2.11.0.jar:src/java/lib/postgresql-42.7.15.jar'
+java -cp "$classpath" retailar.Main --db --variant V002
+java -cp "$classpath" retailar.Main --db --variant V002 --input src/data/mask_example.json --select
+psql -X -h 127.0.0.1 -U "$RETAIL_AR_DB_USER" -d retail_ar_demo -v ON_ERROR_STOP=1 -f db/queries.sql
+```
+
+В распакованном архиве укажите `--input src/java/data/mask_example.json`.
+Параметр `--db` заменяет `--catalog`. Сведения и оттенок читаются из
+PostgreSQL, а изображение, контур и интенсивность – из входного JSON.
+Подтверждение после успешного наложения добавляет одну запись о V002 в
+`selection_history`. Её показывает второй запрос из `db/queries.sql`
+после завершения программы. Запуск с `--input` без `--select` возвращает
+`no_selection` без записи в историю.
 
 ## Построение маски
 

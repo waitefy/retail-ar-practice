@@ -24,11 +24,7 @@ public final class Catalog {
 
     /** Операция «Предоставить сведения о варианте». */
     public VariantDetails getVariantDetails(String variantId) throws CatalogException {
-        if (variantId == null || variantId.codePoints()
-                .allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c) || c == 0x85)) {
-            throw new CatalogException("invalid_variant_id",
-                    "Идентификатор варианта должен быть непустой строкой.");
-        }
+        requireVariantId(variantId);
         Variant variant = variants.get(variantId);
         if (variant == null) {
             throw new CatalogException("variant_not_found",
@@ -42,5 +38,13 @@ public final class Catalog {
                 .toList();
         return new VariantDetails(products.get(variant.productId()), variant,
                 shades.get(variant.shadeId()), views);
+    }
+
+    static void requireVariantId(String variantId) throws CatalogException {
+        if (variantId == null || variantId.codePoints()
+                .allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c) || c == 0x85)) {
+            throw new CatalogException("invalid_variant_id",
+                    "Идентификатор варианта должен быть непустой строкой.");
+        }
     }
 }

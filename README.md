@@ -34,6 +34,7 @@
 
 - [BPMN исходного процесса](models/bpmn.bpmn) и [PNG](models/bpmn.png).
 - [Логическая модель данных](models/er_logical.drawio) и [PNG](models/er_logical.png).
+- [Физическая модель PostgreSQL](models/er_physical.drawio) и [PNG](models/er_physical.png).
 - [Построение маски](models/algo_1.drawio) и [PNG](models/algo_1.png).
 - [Наложение оттенка](models/algo_2.drawio) и [PNG](models/algo_2.png).
 - [Демонстрационный каталог](src/data/catalog.json).
@@ -50,6 +51,9 @@
 
 Java-версия показывает сведения о варианте и накладывает его оттенок
 на изображение. Флаг `--select` подтверждает предварительный выбор.
+В режиме `--db` каталог читается из PostgreSQL, а подтверждённый выбор
+сохраняется в истории. [Схема](db/schema.sql), [учебные данные](db/seed.sql)
+и [проверочные запросы](db/queries.sql) находятся в `db/`.
 [Сборка, запуск и проверки Java-версии](src/java/README.md).
 
 После сборки Java выполните из корня репозитория:

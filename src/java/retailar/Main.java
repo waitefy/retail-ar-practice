@@ -15,17 +15,19 @@ public final class Main {
     }
 
     public int run(String[] args, PrintStream out, PrintStream err) {
-        Path catalogPath = Path.of("src/data/catalog.json");
+        Path catalogPath = null;
         Path inputPath = null;
         String variantId = "V001";
         boolean selected = false;
+        boolean useDatabase = false;
         try {
             for (int i = 0; i < args.length; i++) {
                 switch (args[i]) {
                     case "--help" -> {
-                        out.println("java ... retailar.Main [--catalog PATH] [--variant ID] [--input PATH] [--select]");
+                        out.println("java ... retailar.Main [--db | --catalog PATH] [--variant ID] [--input PATH] [--select]");
                         return 0;
                     }
+                    case "--db" -> useDatabase = true;
                     case "--select" -> selected = true;
                     case "--catalog", "--variant", "--input" -> {
                         String option = args[i];
@@ -45,8 +47,20 @@ public final class Main {
                     }
                 }
             }
+            if (useDatabase && catalogPath != null) {
+                err.println("Параметры --db и --catalog нельзя использовать вместе.");
+                return 2;
+            }
+            if (useDatabase && selected && inputPath == null) {
+                err.println("Для --db с --select укажите путь к примеру через --input.");
+                return 2;
+            }
+            if (catalogPath == null) catalogPath = Path.of("src/data/catalog.json");
             if (selected && inputPath == null) inputPath = catalogPath.resolveSibling("mask_example.json");
-            Catalog catalog = new CatalogLoader().load(catalogPath);
+
+            PostgresCatalog database = useDatabase ? PostgresCatalog.fromEnvironment() : null;
+            Catalog catalog = database != null
+                    ? database.loadVariantCatalog(variantId) : new CatalogLoader().load(catalogPath);
             VariantOperation<?> operation = inputPath == null
                     ? new VariantLookup(catalog) : new ShadePreview(catalog, inputPath, selected);
             Object data = operation.execute(variantId);
@@ -56,7 +70,11 @@ public final class Main {
             result.addProperty("ok", true);
             result.add("data", gson.toJsonTree(data));
             result.add("error", null);
-            out.println(gson.toJson(result));
+            String output = gson.toJson(result);
+            if (database != null && selected) {
+                database.saveSelection(variantId);
+            }
+            out.println(output);
             return 0;
         } catch (CatalogException error) {
             err.println("Ошибка [" + error.getCode() + "]: " + error.getMessage());
