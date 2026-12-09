@@ -4,23 +4,19 @@
 
 ## Подготовка
 
-Соберите Java и загрузите `db/schema.sql` и `db/seed.sql` в отдельную пустую
-базу по [README](../src/java/README.md#запуск-с-postgresql). Начальное состояние
-для T-01–T-07 – учебный каталог и пустая `selection_history`. Для T-08
-используется запись из T-07. Все команды выполняются из корня проекта.
+Соберите Java и выполните команды настройки подключения и загрузки данных из
+[README](../src/java/README.md#запуск-с-postgresql) в отдельной пустой базе.
+В том же терминале запустите сценарии из корня проекта до демонстрации
+с `--select` из README. Начальное состояние для T-01–T-07 – учебный каталог
+и пустая `selection_history`. Для T-08 используется запись из T-07.
 
 ```bash
-classpath='src/java/out:src/java/lib/gson-2.11.0.jar:src/java/lib/postgresql-42.7.15.jar'
-sample=src/data/mask_example.json
-db_host=127.0.0.1
-db_name=retail_ar_demo
-app() { java -cp "$classpath" retailar.Main --db "$@"; }
-db() { psql -X -h "$db_host" -U "$RETAIL_AR_DB_USER" -d "$db_name" -v ON_ERROR_STOP=1 "$@"; }
+sample="$data_dir/mask_example.json"
+app() { java -cp "$db_cp" retailar.Main --db "$@"; }
+db() { psql -X -U "$RETAIL_AR_DB_USER" -d retail_ar_demo -v ON_ERROR_STOP=1 "$@"; }
 history_rows() { db -Atc 'SELECT selection_id, variant_id, selected_at FROM selection_history ORDER BY selection_id'; }
 ```
 
-Для распакованного архива задайте `sample=src/java/data/mask_example.json`.
-Для другого порта укажите `PGPORT` и тот же порт в `RETAIL_AR_DB_URL`.
 После каждого сценария запустите `history_rows` для сверки состояния базы.
 
 ## Сценарии и результаты
@@ -73,3 +69,10 @@ db -c 'ALTER TABLE selection_history DROP CONSTRAINT test_reject_v002'
 Все восемь сценариев пройдены. Дополнительно прошли 20 групп штатных проверок
 Java и 22 группы Python. При сверке версий совпали три карточки, шесть
 результатов просмотра и код ошибки для V999.
+
+08.12.2026 команды из README выполнены на чистой копии со структурой архива
+и отдельной базой PostgreSQL 18.6. Для V002 режимы PostgreSQL и JSON вернули
+одинаковые сведения, маску, RGB и результаты `no_selection` и `selected`.
+Контрольный запрос вернул одну строку V002 с отметкой времени. После
+повторного просмотра без выбора в истории осталась та же строка.
+Все 20 групп проверок Java прошли и на этой копии.

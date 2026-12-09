@@ -2,8 +2,8 @@
 
 Программа показывает сведения о варианте, накладывает его оттенок на
 изображение по контуру губ и возвращает результат предварительного выбора.
-Данные соответствуют логической модели `models/er_logical.drawio` в репозитории,
-классы — [UML-диаграмме](../../models/classes.drawio).
+В репозитории данные описаны в `models/er_logical.drawio`, классы – в
+`models/classes.drawio`.
 
 Пять сущностей представлены неизменяемыми классами `record`: их поля закрыты,
 доступны методы чтения. `Catalog` хранит коллекции и выполняет операцию,
@@ -35,28 +35,29 @@
 java -version
 javac -version
 mkdir -p src/java/lib src/java/out
-curl --fail --location https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar -o src/java/lib/gson-2.11.0.jar
+curl --fail --location --retry 3 --retry-all-errors https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar -o src/java/lib/gson-2.11.0.jar
 echo '57928d6e5a6edeb2abd3770a8f95ba44dce45f3b23b7a9dc2b309c581552a78b  src/java/lib/gson-2.11.0.jar' | sha256sum -c -
 javac -encoding UTF-8 -Xlint:all -cp src/java/lib/gson-2.11.0.jar -d src/java/out src/java/retailar/*.java
+java_cp='src/java/out:src/java/lib/gson-2.11.0.jar'
+data_dir=src/java/data
+if [ ! -d "$data_dir" ]; then
+    data_dir=src/data
+fi
 ```
 
-Для сборки нужен доступ к Maven Central либо локальный JAR указанной версии
-с тем же SHA-256. После получения Gson режим с каталогом из JSON работает без сети.
+Переменные `java_cp` и `data_dir` используются в следующих командах.
+При наличии нужного JAR в `src/java/lib` пропустите его скачивание и
+проверьте SHA-256. После получения Gson режим с каталогом из JSON работает без сети.
 В Windows разделитель элементов classpath — `;` вместо `:`.
 
 ## Запуск и результат
 
 ```bash
-java -cp 'src/java/out:src/java/lib/gson-2.11.0.jar' retailar.Main --variant V001
+java -cp "$java_cp" retailar.Main --catalog "$data_dir/catalog.json" --variant V001
 ```
 
-По умолчанию читается `src/data/catalog.json` относительно текущего каталога,
-выбирается V001. Путь можно задать явно, в том числе абсолютный.
-Для распакованного архива указывайте `--catalog src/java/data/catalog.json`.
-
-```bash
-java -cp 'src/java/out:src/java/lib/gson-2.11.0.jar' retailar.Main --catalog src/data/catalog.json --variant V003
-```
+Без `--catalog` программа читает `src/data/catalog.json` относительно
+текущего каталога. Без `--variant` открывается V001.
 
 Вход — JSON с пятью коллекциями: `products`, `variants`, `shades`, `materials`,
 `variant_materials`. Общий с Python каталог находится в `src/data/catalog.json`
@@ -87,27 +88,21 @@ python src/catalog.py --variant V001
 `variant_not_found` (вариант отсутствует). Например:
 
 ```bash
-java -cp 'src/java/out:src/java/lib/gson-2.11.0.jar' retailar.Main --variant V999
+java -cp "$java_cp" retailar.Main --catalog "$data_dir/catalog.json" --variant V999
 ```
 
 Результат: `Ошибка [variant_not_found]: Вариант V999 отсутствует в каталоге.`
 Неверные аргументы командной строки дают код `2`; `--help` — справку и код `0`.
 
-Если данные лежат внутри самостоятельной копии Java-проекта в
-`src/java/data/catalog.json`, запускать с `--catalog src/java/data/catalog.json`.
-Компиляция от Python и расположения файла данных не зависит.
-
 ## Наложение оттенка и предварительный выбор
 
 ```bash
-java -cp 'src/java/out:src/java/lib/gson-2.11.0.jar' retailar.Main --variant V002 --input src/data/mask_example.json
+java -cp "$java_cp" retailar.Main --catalog "$data_dir/catalog.json" --variant V002 --input "$data_dir/mask_example.json"
 ```
 
 Входной `mask_example.json` содержит `image` (прямоугольную
 матрицу целочисленных RGB от 0 до 255), `contour` (вершины `[x, y]`) и
-`intensity` (конечное число от 0 до 1). Цвет берётся из каталога. Для отдельной
-копии проекта с обоими JSON в `src/java/data` укажите
-`--catalog src/java/data/catalog.json --input src/java/data/mask_example.json`.
+`intensity` (конечное число от 0 до 1). Цвет берётся из каталога.
 
 С `--input` в `data` возвращаются `details` (сведения о варианте),
 `mask` (матрица логических значений), `image` (новая матрица RGB)
@@ -123,16 +118,12 @@ java -cp 'src/java/out:src/java/lib/gson-2.11.0.jar' retailar.Main --variant V00
 варианте в `selection.details`.
 
 ```bash
-java -cp 'src/java/out:src/java/lib/gson-2.11.0.jar' retailar.Main --variant V002 --input src/data/mask_example.json --select
+java -cp "$java_cp" retailar.Main --catalog "$data_dir/catalog.json" --variant V002 --input "$data_dir/mask_example.json" --select
 ```
 
 При запуске с `--select` без `--input` программа читает `mask_example.json`
 из той же папки, что и указанный каталог товаров. Явный путь
-`--input` имеет приоритет. Из корня распакованного архива:
-
-```bash
-java -cp 'src/java/out:src/java/lib/gson-2.11.0.jar' retailar.Main --catalog src/java/data/catalog.json --variant V002 --select
-```
+`--input` имеет приоритет.
 
 Без `--input` и `--select` запускается просмотр сведений из каталога.
 
@@ -146,38 +137,50 @@ java -cp 'src/java/out:src/java/lib/gson-2.11.0.jar' retailar.Main --catalog src
 
 ## Запуск с PostgreSQL
 
-Проверено с PostgreSQL 18.6. Подготовьте пустую базу `retail_ar_demo` на
-запущенном сервере PostgreSQL. В примере база доступна на порту 5432, а
-пользователь `retail_ar` является её владельцем. Команды выполняются из
-корня репозитория или распакованного архива после сборки Java.
+Проверено с PostgreSQL 18.6. Выполните команды после сборки Java в том же
+сеансе Bash. Нужен запущенный PostgreSQL и доступ к учётной записи, которая
+может создавать роли и базы. В примере это `postgres`. Задайте при создании
+роли `retail_ar` пароль для подключения к учебной базе.
 
 ```bash
-curl --fail --location https://repo.maven.apache.org/maven2/org/postgresql/postgresql/42.7.15/postgresql-42.7.15.jar -o src/java/lib/postgresql-42.7.15.jar
+export PGHOST="${PGHOST:-127.0.0.1}" PGPORT="${PGPORT:-5432}"
+createuser -U postgres --pwprompt retail_ar
+createdb -U postgres --owner=retail_ar retail_ar_demo
+```
+
+Для уже созданной роли или пустой базы пропустите соответствующую команду.
+Скачайте драйвер, задайте параметры подключения и выполните оба SQL-скрипта.
+
+```bash
+curl --fail --location --retry 3 --retry-all-errors https://repo.maven.apache.org/maven2/org/postgresql/postgresql/42.7.15/postgresql-42.7.15.jar -o src/java/lib/postgresql-42.7.15.jar
 echo '9776fca62dfc84f312d5c1aff9791f6f3cf56d518a8eca4a3a8dca7a95ef8881  src/java/lib/postgresql-42.7.15.jar' | sha256sum -c -
-export RETAIL_AR_DB_URL='jdbc:postgresql://127.0.0.1:5432/retail_ar_demo'
+export RETAIL_AR_DB_URL="jdbc:postgresql://$PGHOST:$PGPORT/retail_ar_demo"
 export RETAIL_AR_DB_USER='retail_ar'
-psql -X -h 127.0.0.1 -U "$RETAIL_AR_DB_USER" -d retail_ar_demo -v ON_ERROR_STOP=1 -f db/schema.sql -f db/seed.sql
+psql -X -U "$RETAIL_AR_DB_USER" -d retail_ar_demo -v ON_ERROR_STOP=1 -f db/schema.sql -f db/seed.sql
+read -rsp 'Пароль PostgreSQL для Java: ' RETAIL_AR_DB_PASSWORD
+printf '\n'
+export RETAIL_AR_DB_PASSWORD
+db_cp="$java_cp:src/java/lib/postgresql-42.7.15.jar"
 ```
 
-Если PostgreSQL требует пароль, передайте его Java-программе через
-`RETAIL_AR_DB_PASSWORD`. В Bash пароль можно ввести без отображения
-командой `read -rsp 'Пароль PostgreSQL: ' RETAIL_AR_DB_PASSWORD; echo`
-и затем выполнить `export RETAIL_AR_DB_PASSWORD`.
+Если сервер допускает вход без пароля, нажмите Enter в запросе для Java.
+Для проверки ниже начните с пустой `selection_history`.
 
 ```bash
-classpath='src/java/out:src/java/lib/gson-2.11.0.jar:src/java/lib/postgresql-42.7.15.jar'
-java -cp "$classpath" retailar.Main --db --variant V002
-java -cp "$classpath" retailar.Main --db --variant V002 --input src/data/mask_example.json --select
-psql -X -h 127.0.0.1 -U "$RETAIL_AR_DB_USER" -d retail_ar_demo -v ON_ERROR_STOP=1 -f db/queries.sql
+java -cp "$db_cp" retailar.Main --db --variant V002
+java -cp "$db_cp" retailar.Main --db --variant V002 --input "$data_dir/mask_example.json"
+java -cp "$db_cp" retailar.Main --db --variant V002 --input "$data_dir/mask_example.json" --select
+psql -X -U "$RETAIL_AR_DB_USER" -d retail_ar_demo -v ON_ERROR_STOP=1 -f db/queries.sql
 ```
 
-В распакованном архиве укажите `--input src/java/data/mask_example.json`.
-Параметр `--db` заменяет `--catalog`. Сведения и оттенок читаются из
-PostgreSQL, а изображение, контур и интенсивность – из входного JSON.
-Подтверждение после успешного наложения добавляет одну запись о V002 в
-`selection_history`. Её показывает второй запрос из `db/queries.sql`
-после завершения программы. Запуск с `--input` без `--select` возвращает
-`no_selection` без записи в историю.
+Параметр `--db` выбирает каталог PostgreSQL. Изображение, контур и
+интенсивность по-прежнему читаются из входного JSON.
+Первый запуск возвращает карточку P001/V002 с оттенком S002 и материалами
+M002, M001 по порядку. В обоих запусках с изображением маска имеет строки
+`110`, `110`, `000`. Внутри неё RGB равен `[118, 73, 93]`, снаружи –
+`[100, 100, 100]`. Без флага `--select` результат – `no_selection`, с ним –
+`selected`. Второй запрос из `db/queries.sql` возвращает одну запись о V002
+с отметкой времени. После завершения работы выполните `unset RETAIL_AR_DB_PASSWORD`.
 
 ## Построение маски
 
@@ -231,16 +234,14 @@ boolean[][] mask = builder.build();
 
 ```bash
 javac -encoding UTF-8 -Xlint:all -cp src/java/lib/gson-2.11.0.jar -d src/java/out src/java/retailar/*.java src/java/tests/retailar/*.java
-java -cp 'src/java/out:src/java/lib/gson-2.11.0.jar' retailar.CatalogChecks src/data/catalog.json
-java -cp 'src/java/out:src/java/lib/gson-2.11.0.jar' retailar.MaskChecks src/data/mask_example.json
-java -cp 'src/java/out:src/java/lib/gson-2.11.0.jar' retailar.PreviewChecks src/data/catalog.json src/data/mask_example.json
+java -cp "$java_cp" retailar.CatalogChecks "$data_dir/catalog.json"
+java -cp "$java_cp" retailar.MaskChecks "$data_dir/mask_example.json"
+java -cp "$java_cp" retailar.PreviewChecks "$data_dir/catalog.json" "$data_dir/mask_example.json"
 ```
 
 Семь групп проверяют сведения и порядок материалов, структуру коллекций,
 ключи и связи, значения, чтение JSON, неизменяемость результатов и CLI.
 Последняя строка: `Пройдено групп проверок каталога: 7`.
-Для самостоятельной копии с данными внутри Java-проекта в команде проверок
-указываются `src/java/data/catalog.json` и `src/java/data/mask_example.json`.
 
 Восемь групп проверок маски охватывают общий пример, ошибки контура,
 самопересечения и наложения, порядок вершин, границу области, вогнутые контуры,
