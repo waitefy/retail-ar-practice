@@ -52,16 +52,25 @@ fi
 
 ## Запуск и результат
 
+**Из корня репозитория**
+
 ```bash
-java -cp "$java_cp" retailar.Main --catalog "$data_dir/catalog.json" --variant V001
+java -cp "$java_cp" retailar.Main --catalog src/data/catalog.json --variant V001
 ```
 
-Без `--catalog` программа читает `src/data/catalog.json` относительно
-текущего каталога. Без `--variant` открывается V001.
+**Из корня распакованного архива**
+
+```bash
+java -cp "$java_cp" retailar.Main --catalog src/java/data/catalog.json --variant V001
+```
+
+В репозитории можно опустить `--catalog` – по умолчанию программа ищет
+`src/data/catalog.json` в текущем каталоге. В архиве укажите путь явно.
+Без `--variant` открывается V001. В следующих примерах `$data_dir`
+подставляет путь к данным, выбранный при сборке.
 
 Вход — JSON с пятью коллекциями: `products`, `variants`, `shades`, `materials`,
-`variant_materials`. Общий с Python каталог находится в `src/data/catalog.json`
-в репозитории и в `src/java/data/catalog.json` в архиве. Проверяются поля, значения, PK/FK, уникальность SKU,
+`variant_materials`. Проверяются поля, значения, PK/FK, уникальность SKU,
 составного ключа связи и порядка материалов. Повторные ключи JSON,
 NaN/Infinity, дробные RGB и логические значения вместо чисел отклоняются.
 Материалы варианта необязательны; пустой каталог допустим.
@@ -76,7 +85,8 @@ NaN/Infinity, дробные RGB и логические значения вме
 
 `data.product`, `data.variant` и `data.shade` содержат полные записи.
 Каждый элемент `data.materials` содержит `material` с полной записью,
-`display_role` и `display_order`. Названия полей и значения совпадают с выводом:
+`display_role` и `display_order`. Сравнить результат с версией на Python
+можно из корня репозитория.
 
 ```bash
 python src/catalog.py --variant V001
